@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Local/editor files
+.idea/
+.vscode/
+*.log
+
+# Generated project artefacts
+data/graphs/*
+!data/graphs/.gitkeep
+data/circuits/*
+!data/circuits/.gitkeep
+results/metrics/*
+!results/metrics/.gitkeep
+results/plots/*
+!results/plots/.gitkeep
+report/*
+!report/.gitkeep
+
+# folders
+presentation/
+.agents/
+.superpowers/
+docs/
+agent_context_topologie_kwantowe.md
+plan_projektu_topologie_kwantowe.md
+notebooks/
+tmp/
