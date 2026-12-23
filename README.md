@@ -1,87 +1,94 @@
 # Quantum Processor Topologies as Complex Networks
 
-This project investigates how the distribution of the same number of couplings between qubits affects network metrics and the mapping cost of quantum circuits.
+**Same 36 qubits. Same 72 links. Which wiring runs quantum circuits at the lowest cost?**
 
-## Key Findings & Results
+![Five networks with 36 nodes and 72 links each: ring, 2D torus, Watts-Strogatz, Erdős-Rényi and Barabási-Albert. The Barabási-Albert network has a few large hubs.](assets/topologies.png)
 
-Based on the analysis of 36 physical qubits, 72 couplings, and 12,672 full Qiskit transpilations, we compared 5 hardware topologies:
-- **Ring ($k=4$)**: Regular and local.
-- **Torus 2D**: 2D geometry.
-- **Erdős-Rényi**: Random baseline.
-- **Watts-Strogatz ($p=0.1$)**: Compromise between locality and shortcuts.
-- **Barabási-Albert**: Contains hubs.
+<sub>One sample of each topology. A larger dot has more links. On the torus, the open lines connect to the opposite side.</sub>
 
-### Network Metrics Summary
-| Topology | Avg. Path Length | Diameter | Clustering | Mapping Interpretation |
-| :--- | :--- | :--- | :--- | :--- |
-| Barabási-Albert | 2.41 | 4.28 | 0.31 | Hubs shorten many long-range interactions |
-| Erdős-Rényi | 2.66 | 5.46 | 0.10 | Good random baseline |
-| Torus 2D | 3.09 | 6.00 | 0.00 | Natural for local 2D circuits |
-| Watts-Strogatz $p=0.1$ | 3.35 | 6.84 | 0.38 | Balance of locality and shortcuts |
-| Ring $k=4$ | 4.89 | 9.00 | 0.50 | Regular, but costly for distant pairs |
+A two-qubit gate needs two qubits with a direct link. If there is no link, the compiler adds **SWAP** gates to bring the two states together. Thus the wiring of the processor has an effect on the cost of the circuit. This project measures that cost with Qiskit.
 
-### Main Transpilation Results
-Mapping cost is evaluated mainly by the number of additionally inserted SWAP gates and circuit depth for various interaction patterns (`local_2d`, `random`, `hub_spoke`, `modular`):
+## Result
 
-| Circuit Type | Best Topology | Avg. SWAPs | Avg. Depth |
-| :--- | :--- | :--- | :--- |
-| `local_2d` | **Torus 2D** | 0.00 | 23.33 |
-| `hub_spoke` | **Barabási-Albert** | 14.95 | 32.19 |
-| `modular` | **Barabási-Albert** | 263.00 | 229.69 |
-| `random` | **Barabási-Albert** | 407.33 | 321.77 |
+![Mean SWAP count and mean circuit depth for five topologies and four circuit types. Barabási-Albert adds the fewest SWAPs for hub_spoke, modular and random circuits. Torus 2D has the lowest depth for local_2d, modular and random circuits.](assets/mapping_cost.png)
 
-**Conclusion:** There is no single best topology. The optimal architecture of a quantum processor depends on the circuits to be executed. Torus 2D is perfectly suited for local 2D circuits, whereas Barabási-Albert is much more beneficial for circuits with global or modular interactions.
+<sub>Mean values. Blue is the lowest cost in each panel. Each panel has its own scale.</sub>
 
-## Constant Assumptions
+- **No topology is the best for all circuits.** The answer depends on the circuit type and on the cost that you measure.
+- **Hubs decrease the SWAP count.** Barabási-Albert adds the fewest SWAPs for three of the four circuit types.
+- **Hubs also become a bottleneck.** Many routes go through the same few qubits, and a qubit can do only one gate at a time. Barabási-Albert has the largest depth for `local_2d`, `modular` and `random`.
+- **Torus 2D has the lowest depth** for the same three circuit types. It adds no SWAPs for `local_2d`, because those circuits use only torus links.
 
-- `N = 36` nodes (physical qubits).
-- `E = 72` edges (direct two-qubit couplings).
-- Average degree for each main topology: `<k> = 4`.
-- Disconnected graphs are excluded from the main results.
-- For random models, results are calculated across multiple seeds, not a single realization.
+<details>
+<summary>Exact values (SWAPs / depth)</summary>
 
-## Project Structure
+| Topology | `local_2d` | `hub_spoke` | `modular` | `random` |
+| :--- | ---: | ---: | ---: | ---: |
+| Ring | 627.00 / 153.33 | 17.00 / 37.33 | 641.89 / 188.44 | 995.00 / 205.89 |
+| Torus 2D | **0.00** / **23.33** | 29.67 / 44.33 | 359.89 / **146.56** | 507.11 / **165.89** |
+| Watts-Strogatz (p = 0.1) | 570.29 / 221.71 | 17.47 / 38.09 | 412.71 / 176.16 | 673.20 / 243.27 |
+| Erdős-Rényi | 491.45 / 235.80 | 31.94 / 41.78 | 334.64 / 177.98 | 499.80 / 234.04 |
+| Barabási-Albert | 404.71 / 323.71 | **14.95** / **32.19** | **262.83** / 229.48 | **407.19** / 321.12 |
 
-- `src/` - Project source code.
-- `tests/` - Automated tests.
-- `data/graphs/` - Saved graph topologies.
-- `data/circuits/` - Generated test circuits.
-- `results/metrics/` - Validation, metrics, and cost tables.
-- `results/plots/` - Comparative plots.
-- `notebooks/` - Exploratory data analysis.
-- `report/` - Final report.
-- `docs/superpowers/` - Specifications and work plans.
+These values are from Qiskit 2.6.3. A different version can give slightly different values.
 
-## Environment Setup
+</details>
 
-```powershell
+## Method
+
+```mermaid
+flowchart LR
+    A["5 topologies<br/>352 graphs"] --> C["Qiskit<br/>transpiler"]
+    B["4 circuit types<br/>36 circuits"] --> C
+    C --> D["12,672<br/>compiled circuits"]
+    D --> E["SWAP count<br/>and depth"]
+```
+
+- All graphs are connected and have 36 nodes, 72 edges and a mean degree of 4.
+- Each random model has 50 graphs (seeds `0..49`). Watts-Strogatz has 50 graphs for each of five `p` values. The figures and tables on this page use `p = 0.1`.
+- Each circuit type has 3 seeds and 3 lengths (10, 20 and 40 layers).
+
+**Limits of the result**
+
+- The transpiler runs at `optimization_level=0`. Circuit qubit `i` always starts on node `i`. A higher level selects a better start position and may change the ranking.
+- This start position helps Barabási-Albert with `hub_spoke`. The center of the circuit is qubit 0, and node 0 is usually one of the hubs.
+
+## Network metrics
+
+| Topology | Mean path length | Diameter | Clustering | Largest degree |
+| :--- | ---: | ---: | ---: | ---: |
+| Barabási-Albert | 2.41 | 4.28 | 0.31 | 15.46 |
+| Erdős-Rényi | 2.66 | 5.46 | 0.10 | 8.34 |
+| Torus 2D | 3.09 | 6.00 | 0.00 | 4.00 |
+| Watts-Strogatz (p = 0.1) | 3.35 | 6.84 | 0.38 | 5.56 |
+| Ring | 4.89 | 9.00 | 0.50 | 4.00 |
+
+## Run the project
+
+```bash
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
+source .venv/bin/activate          # Windows: .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
+
+python -m pytest                   # Tests
+python -m src.qiskit_full_mapping  # 12,672 transpilations. You can stop and continue this step.
+python -m src.pipeline             # Graphs, metrics, plots and the report
+python -m src.readme_figures       # The two figures on this page
 ```
 
-## Verification
+`src.pipeline` also calculates a fast cost estimate from shortest paths, robustness curves and correlations. Run `src.qiskit_full_mapping` first, because the report includes its results.
 
-```powershell
-python -m pytest
-```
+## Project structure
 
-## Stage 1 Technical Decisions
+| Path | Contents |
+| :--- | :--- |
+| `src/` | Source code |
+| `tests/` | Automated tests |
+| `assets/` | Figures for this page |
+| `data/graphs/` | Generated graphs (GraphML) |
+| `data/circuits/` | Generated circuits (CSV and QPY) |
+| `results/metrics/` | Metrics and cost tables (CSV) |
+| `results/plots/` | Plots from the pipeline |
+| `report/` | Final report (in Polish) |
 
-- Graph format: GraphML.
-- Result tables format: CSV.
-- Artifact naming: `{topology}_{variant}_seed{seed}_{artifact}.{ext}`.
-- Default seed: `42`.
-- Seeds for random realizations: `0..49`.
-- Quantum framework for subsequent stages: Qiskit.
-
-## Full Project Pipeline
-
-```powershell
-python -m src.pipeline
-```
-
-The pipeline generates the full set of graphs, validation and metrics tables, interaction circuits, estimated mapping costs, robustness curves, correlations, scatter plots, charts in `results/plots/`, a representative Qiskit transpilation sample in `results/metrics/qiskit_mapping_sample.csv`, QPY circuits in `data/circuits/compiled_qiskit/`, and the final report `report/final_report.md`.
-
-*Note: The mapping cost is initially calculated using a deterministic shortest-paths/SWAP estimator. Full Qiskit transpilation is noted as a constraint in the report, as it would be too computationally expensive for the entire set of realizations.*
+Git does not track the generated files in `data/`, `results/` and `report/`. Graph files use the name format `{topology}_{variant}_seed{seed}_graph.graphml`. The ring and the torus have no seed.
